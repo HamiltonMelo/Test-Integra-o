@@ -3,7 +3,7 @@
 > Express REST API with JWT Authentication and support for sqlite, mysql, and postgresql
 
 - authentication via [JWT](https://jwt.io/)
-- routes mapping via [express-routes-mapper](https://github.com/aichbauer/express-routes-mapper)
+- routes mapping via a local Express router builder
 - support for [sqlite](https://www.sqlite.org/), [mysql](https://www.mysql.com/), and [postgresql](https://www.postgresql.org/)
 - environments for `development`, `testing`, and `production`
 - linting via [eslint](https://github.com/eslint/eslint)
@@ -326,7 +326,7 @@ app.get('/admin/myroute',
 ## auth.policy
 
 The `auth.policy` checks wether a `JSON Web Token` ([further information](https://jwt.io/)) is send in the header of an request as `Authorization: Bearer [JSON Web Token]` or inside of the body of an request as `token: [JSON Web Token]`.
-The policy runs default on all api routes that are are prefixed with `/private`. To map multiple routes read the [docs](https://github.com/aichbauer/express-routes-mapper/blob/master/README.md) from `express-routes-mapper`.
+The policy runs default on all api routes that are are prefixed with `/private`.
 
 To use this policy on all routes of a specific prefix:
 
@@ -405,7 +405,7 @@ Now simple configure the keys with your credentials.
   username: 'username',
   password: 'password',
   host: 'localhost',
-  dialect: 'sqlite' || 'mysql' || 'postgres',
+  dialect: 'sqlite',
 }
 ```
 
@@ -419,7 +419,7 @@ Here you define all your routes for your api. It doesn't matter how you structur
 
 ## Create Routes
 
-For further information read the [docs](https://github.com/aichbauer/express-routes-mapper/blob/master/README.md) of express-routes-mapper.
+Routes are mapped by the local router builder in `api/api.js`.
 
 Example for User Model:
 
@@ -455,7 +455,8 @@ module.exports = config;
 api.js
 
 ```js
-const mappedUserRoutes = mapRoutes(config.userRoutes, 'api/controllers/');
+// buildRouter is defined in api/api.js and maps "METHOD /path" to controller actions.
+const mappedUserRoutes = buildRouter(config.userRoutes);
 
 app.use('/prefix', mappedUserRoutes);
 
@@ -537,7 +538,7 @@ By default it uses a sqlite databse, if you want to migrate the sqlite db by eac
 
 This command:
 
-- runs `npm run lint` ([eslint](http://eslint.org/)) with the [airbnb styleguide](https://github.com/airbnb/javascript) without arrow-parens rule for **better readability**
+- runs `npm run lint` ([eslint](http://eslint.org/)) with ESLint recommended rules and import checks
 - sets the **environment variable** `NODE_ENV` to `testing`
 - creates the `database.sqlite` for the test
 - runs `jest --coverage` for testing with [Jest](https://github.com/facebook/jest) and the coverage
