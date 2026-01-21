@@ -5,7 +5,7 @@ const bodyParser = require('body-parser');
 const express = require('express');
 const helmet = require('helmet');
 const http = require('http');
-const mapRoutes = require('express-routes-mapper');
+const path = require('path');
 const cors = require('cors');
 
 /**
@@ -23,8 +23,44 @@ const environment = process.env.NODE_ENV;
  */
 const app = express();
 const server = http.Server(app);
-const mappedOpenRoutes = mapRoutes(config.publicRoutes, 'api/controllers/');
-const mappedAuthRoutes = mapRoutes(config.privateRoutes, 'api/controllers/');
+const controllerCache = {};
+const controllersDir = path.join(__dirname, 'controllers');
+
+const getController = (name) => {
+  if (!controllerCache[name]) {
+    // Controllers export a factory that returns the handlers object.
+    // eslint-disable-next-line import/no-dynamic-require, global-require
+    controllerCache[name] = require(path.join(controllersDir, `${name}.js`))();
+  }
+
+  return controllerCache[name];
+};
+
+const buildRouter = (routes) => {
+  const router = express.Router();
+
+  Object.entries(routes).forEach(([routeKey, handlerPath]) => {
+    const [method, routePath] = routeKey.split(' ');
+
+    if (!method || !routePath) {
+      throw new Error(`Invalid route key: "${routeKey}". Use "METHOD /path".`);
+    }
+
+    const [controllerName, actionName] = handlerPath.split('.');
+    const controller = getController(controllerName);
+
+    if (!controller || typeof controller[actionName] !== 'function') {
+      throw new Error(`Handler "${handlerPath}" not found for route "${routeKey}".`);
+    }
+
+    router[method.toLowerCase()](routePath, controller[actionName]);
+  });
+
+  return router;
+};
+
+const mappedOpenRoutes = buildRouter(config.publicRoutes);
+const mappedAuthRoutes = buildRouter(config.privateRoutes);
 const DB = dbService(environment, config.migrate).start();
 
 // allow cross origin requests

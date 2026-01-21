@@ -5,7 +5,7 @@ const sequelize = require('../../config/database');
 
 const hooks = {
   beforeCreate(user) {
-    user.password = bcryptService().password(user); // eslint-disable-line no-param-reassign
+    user.password = bcryptService().password(user);
   },
 };
 
@@ -21,7 +21,6 @@ const User = sequelize.define('User', {
   },
 }, { hooks, tableName });
 
-// eslint-disable-next-line
 User.prototype.toJSON = function () {
   const values = Object.assign({}, this.get());
 
