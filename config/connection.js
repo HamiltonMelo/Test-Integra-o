@@ -1,17 +1,19 @@
 const development = {
-  database: 'databasename',
-  username: 'username',
-  password: 'password',
-  host: 'localhost',
-  dialect: 'sqlite',
+  database: process.env.DB_NAME || 'appdb',
+  username: process.env.DB_USER || 'appuser',
+  password: process.env.DB_PASS || 'apppassword',
+  host: process.env.DB_HOST || 'localhost',
+  port: process.env.DB_PORT || 5432,
+  dialect: 'postgres',
 };
 
 const testing = {
-  database: 'databasename',
-  username: 'username',
-  password: 'password',
-  host: 'localhost',
-  dialect: 'sqlite',
+  database: process.env.DB_NAME || 'appdb',
+  username: process.env.DB_USER || 'appuser',
+  password: process.env.DB_PASS || 'apppassword',
+  host: process.env.DB_HOST || 'localhost',
+  port: process.env.DB_PORT || 5432,
+  dialect: 'postgres',
 };
 
 const production = {
@@ -19,7 +21,8 @@ const production = {
   username: process.env.DB_USER,
   password: process.env.DB_PASS,
   host: process.env.DB_HOST || 'localhost',
-  dialect: 'sqlite',
+  port: process.env.DB_PORT || 5432,
+  dialect: 'postgres',
 };
 
 module.exports = {

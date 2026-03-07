@@ -1,580 +1,246 @@
-# express-rest-api-boilerplate
+# Express REST API Boilerplate
 
-> Express REST API with JWT Authentication and support for sqlite, mysql, and postgresql
+Boilerplate de API REST com Node.js, Express 5, Sequelize e PostgreSQL. Inclui autenticação JWT, rotas públicas e privadas, e banco de dados via Docker.
 
-- authentication via [JWT](https://jwt.io/)
-- routes mapping via a local Express router builder
-- support for [sqlite](https://www.sqlite.org/), [mysql](https://www.mysql.com/), and [postgresql](https://www.postgresql.org/)
-- environments for `development`, `testing`, and `production`
-- linting via [eslint](https://github.com/eslint/eslint)
-- integration tests running with [Jest](https://github.com/facebook/jest)
-- built with [npm sripts](#npm-scripts)
-- example for User model and User controller, with jwt authentication, simply type `npm i` and `npm start`
+## Pré-requisitos
 
-## Table of Contents
+- [Node.js](https://nodejs.org/) v20 ou superior
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado e rodando
 
-- [Install & Use](#install-and-use)
-- [Folder Structure](#folder-structure)
-- [Controllers](#controllers)
-  - [Create a Controller](#create-a-controller)
-- [Models](#models)
-  - [Create a Model](#create-a-model)
-- [Policies](#policies)
-  - [auth.policy](#authpolicy)
-- [Services](#services)
-- [Config](#config)
-  - [Connection and Database](#connection-and-database)
-- [Routes](#routes)
-  - [Create Routes](#create-routes)
-- [Test](#test)
-  - [Setup](#setup)
-- [npm Scripts](#npm-scripts)
+---
 
-## Install and Use
-
-Start by cloning this repository
+## Início Rápido
 
 ```sh
-# HTTPS
-$ git clone https://github.com/aichbauer/express-rest-api-boilerplate.git
+# 1. Clone o repositório
+git clone <url-do-repo>
+cd express-rest-api-boilerplate
+
+# 2. Instale as dependências
+npm install
+
+# 3. Configure as variáveis de ambiente
+copy .env.example .env      # Windows
+cp .env.example .env        # Linux/Mac
+
+# 4. Suba o banco de dados PostgreSQL
+npm run docker:up
+
+# 5. Inicie o servidor
+npm start
 ```
 
-then
+A API estará disponível em `http://localhost:2017`.
 
+---
+
+## Estrutura de Pastas
+
+```
+express-rest-api-boilerplate/
+├── api/
+│   ├── api.js                    # Entrypoint do servidor
+│   ├── controllers/
+│   │   └── UserController.js     # Lógica de cada rota
+│   ├── models/
+│   │   └── User.js               # Modelo Sequelize
+│   ├── policies/
+│   │   └── auth.policy.js        # Middleware JWT
+│   ├── routes/
+│   │   └── router.js             # Construtor de rotas
+│   └── services/
+│       ├── auth.service.js       # Geração e verificação de JWT
+│       ├── bcrypt.service.js     # Hash de senhas
+│       └── db.service.js        # Inicialização do banco
+├── config/
+│   ├── connection.js             # Credenciais por ambiente
+│   ├── database.js               # Instância do Sequelize
+│   ├── index.js                  # Configurações gerais
+│   └── routes/
+│       ├── publicRoutes.js       # Rotas sem autenticação
+│       └── privateRoutes.js      # Rotas com autenticação JWT
+├── .env.example                  # Modelo de variáveis de ambiente
+├── docker-compose.yml            # PostgreSQL via Docker
+└── package.json
+```
+
+---
+
+## Endpoints Disponíveis
+
+### Públicos (sem autenticação)
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| POST | `/public/register` | Cria novo usuário |
+| POST | `/public/login` | Autentica e retorna token JWT |
+| POST | `/public/validate` | Valida um token JWT |
+
+### Privados (requer `Authorization: Bearer <token>`)
+
+| Método | Rota | Descrição |
+|--------|------|-----------|
+| GET | `/private/users` | Lista todos os usuários |
+
+### Exemplos com curl
+
+**Registrar:**
 ```sh
-# cd into project root
-$ yarn
-# to use mysql
-$ yarn add mysql2
-# to use postgresql
-$ yarn add pg pg-hstore
-# start the api
-$ yarn start
+curl -X POST http://localhost:2017/public/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"aluno@email.com","password":"123456","password2":"123456"}'
 ```
 
-or
-
+**Login:**
 ```sh
-# cd into project root
-$ npm i
-# to use mysql
-$ npm i mysql2 -S
-# to use postgresql
-$ npm i -S pg pg-hstore
-# start the api
-$ npm start
+curl -X POST http://localhost:2017/public/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"aluno@email.com","password":"123456"}'
 ```
 
-sqlite is supported out of the box as it is the default.
-
-## Folder Structure
-
-This boilerplate has 4 main directories:
-
-- api - for controllers, models, services, etc.
-- config - for routes, database, etc.
-- db - this is only a dir for the sqlite db, the default for NODE_ENV development
-- test - using [Jest](https://github.com/facebook/jest)
-
-## Controllers
-
-### Create a Controller
-
-Controllers in this boilerplate have a naming convention: `ModelnameController.js` and uses an object factory pattern.
-To use a model inside of your controller you have to require it.
-We use [Sequelize](http://docs.sequelizejs.com/) as ORM, if you want further information read the [Docs](http://docs.sequelizejs.com/).
-
-Example Controller for all **CRUD** oparations:
-
-```js
-const Model = require('../models/Model');
-
-const ModelController = () => {
-  const create = async (req, res) => {
-    // body is part of a form-data
-    const { value } = req.body;
-
-    try {
-      const model = await Model.create({
-        key: value
-      });
-
-      if(!model) {
-        return res.status(400).json({ msg: 'Bad Request: Model not found' });
-      }
-
-      return res.status(200).json({ model });
-    } catch (err) {
-      // better save it to log file
-      console.error(err);
-
-      return res.status(500).json({ msg: 'Internal server error' });
-    }
-  };
-
-  const getAll = async (req, res) => {
-    try {
-      const model = await Model.findAll();
-
-      if(!models){
-        return res.status(400).json({ msg: 'Bad Request: Models not found' });
-      }
-
-      return res.status(200).json({ models });
-    } catch (err) {
-      // better save it to log file
-      console.error(err);
-
-      return res.status(500).json({ msg: 'Internal server error' });
-    }
-  };
-
-  const get = async (req, res) => {
-    // params is part of an url
-    const { id } = req.params;
-
-    try {
-      const model = await Model.findOne({
-        where: {
-          id,
-        },
-      });
-
-      if(!model) {
-        return res.status(400).json({ msg: 'Bad Request: Model not found' });
-      }
-
-      return res.status(200).json({ model });
-    } catch (err) {
-      // better save it to log file
-      console.error(err);
-
-      return res.status(500).json({ msg: 'Internal server error' });
-    }
-  };
-
-  const update = async (req, res) => {
-    // params is part of an url
-    const { id } = req.params;
-
-    // body is part of form-data
-    const { value } = req.body;
-
-    try {
-      const model = await Model.findById(id);
-
-      if(!model) {
-        return res.status(400).json({ msg: 'Bad Request: Model not found' });
-      }
-
-      const updatedModel = await model.update({
-        key: value,
-      )};
-
-      return res.status(200).json({ updatedModel });
-    } catch (err) {
-      // better save it to log file
-      console.error(err);
-
-      return res.status(500).json({ msg: 'Internal server error' });
-    }
-  };
-
-  const destroy = async (req, res) => {
-    // params is part of an url
-    const { id } = req.params;
-
-    try {
-      const model =  Model.findById(id);
-
-      if(!model) {
-        return res.status(400).json({ msg: 'Bad Request: Model not found' })
-      }
-
-      await model.destroy();
-
-      return res.status(200).json({ msg: 'Successfully destroyed model' });
-    } catch (err) {
-      // better save it to log file
-      console.error(err);
-
-      return res.status(500).json({ msg: 'Internal server error' });
-    }
-  };
-
-  // IMPORTANT
-  // don't forget to return the functions
-  return {
-    create,
-    getAll,
-    get,
-    update,
-    destroy,
-  };
-};
-
-model.exports = ModelController;
+**Rota privada:**
+```sh
+curl http://localhost:2017/private/users \
+  -H "Authorization: Bearer <token>"
 ```
 
-## Models
+---
 
-### Create a Model
+## Variáveis de Ambiente
 
-Models in this boilerplate have a naming convention: `Model.js` and uses [Sequelize](http://docs.sequelizejs.com/) to define our Models, if you want further information read the [Docs](http://docs.sequelizejs.com/).
+Copie `.env.example` para `.env` e preencha:
 
-Example User Model:
+```env
+NODE_ENV=development   # development | testing | production
+PORT=2017              # porta do servidor
+
+JWT_SECRET=seu_secret  # chave para assinar tokens JWT
+
+DB_NAME=appdb          # nome do banco
+DB_USER=postgres       # usuário do PostgreSQL
+DB_PASS=123            # senha do PostgreSQL
+DB_HOST=localhost      # host do banco
+DB_PORT=5432           # porta do banco
+```
+
+> Os valores de `DB_*` devem ser iguais aos definidos no `docker-compose.yml`.
+
+---
+
+## Como Criar uma Nova Feature
+
+### 1. Criar o Model
+
+Crie `api/models/Produto.js`:
 
 ```js
 const Sequelize = require('sequelize');
-
-// for encrypting our passwords
-const bcryptSevice = require('../services/bcrypt.service');
-
-// the DB connection
 const sequelize = require('../../config/database');
 
-// hooks are functions that can run before or after a specific event
-const hooks = {
-  beforeCreate(user) {
-    user.password = bcryptSevice.password(user);
-  },
-};
-
-// naming the table in DB
-const tableName = 'users';
-
-// the actual model
-const User = sequelize.define('User', {
-  username: {
-    type: Sequelize.STRING,
-    unique: true,
-  },
-  password: {
+const Produto = sequelize.define('Produto', {
+  nome: {
     type: Sequelize.STRING,
   },
-}, { hooks, tableName });
+  preco: {
+    type: Sequelize.FLOAT,
+  },
+}, { tableName: 'produtos' });
 
-// instead of using instanceMethod
-// in sequelize > 4 we are writing the function
-// to the prototype object of our model.
-// as we do not want to share sensitive data, the password
-// field gets ommited before sending
-User.prototype.toJSON = function () {
-  const values = Object.assign({}, this.get());
-
-  delete values.password;
-
-  return values;
-};
-
-// IMPORTANT
-// don't forget to export the Model
-module.exports = User;
+module.exports = Produto;
 ```
 
-## Policies
+### 2. Criar o Controller
 
-Policies are middleware functions that can run before hitting a apecific or more specified route(s).
-
-Example policy:
-
-Only allow if the user is marked as admin.
-
-> Note: this is not a secure example, only for presentation puposes
+Crie `api/controllers/ProdutoController.js`:
 
 ```js
-module.exports = (req, res, next) => {
-  if(req.body.userrole === 'admin') {
-    // do some verification stuff
-    const verified = verifyAdmin(req.body.userid);
+const Produto = require('../models/Produto');
 
-    if(verified) {
-      return next();
-    }
-
-    return res.status(401).json({ msg: 'Unauthorized' });
-  }
-
-  return res.status(401).json({ msg: 'Unauthorized' });
-};
-```
-
-To use this policy on all routes that only admins are allowed:
-
-api.js
-
-```js
-const adminPolicy = require('./policies/admin.policy');
-
-app.all('/admin/*', (req, res, next) => adminPolicy(req,res,next));
-```
-
-Or for one specific route
-
-api.js
-
-```js
-const adminPolicy = require('./policies/admin.policy');
-
-app.get('/admin/myroute',
-  (req, res, next) => adminPolicy(req,res,next),
-  (req, res) => {
-  //do some fancy stuff
-});
-```
-
-## auth.policy
-
-The `auth.policy` checks wether a `JSON Web Token` ([further information](https://jwt.io/)) is send in the header of an request as `Authorization: Bearer [JSON Web Token]` or inside of the body of an request as `token: [JSON Web Token]`.
-The policy runs default on all api routes that are are prefixed with `/private`.
-
-To use this policy on all routes of a specific prefix:
-
-app.js
-
-```js
-app.use('/prefix', yourRoutes);
-app.all('/prefix', (req, res, next) => auth(req, res, next));
-```
-
-or to use this policy on one specific route:
-
-app.js
-
-```js
-app.get('/specificRoute',
-  (req, res, next) => auth(req, res, next),
-  (req, res) => {
-  // do some fancy stuff
-});
-```
-
-## Services
-
-Services are little useful snippets, or calls to another API that are not the main focus of your API.
-
-Example service:
-
-Get comments from another API:
-
-```js
-const commentService = () => {
-  const getComments = async () => {
+const ProdutoController = () => {
+  const getAll = async (req, res) => {
     try {
-      const res = await fetch('https://jsonplaceholder.typicode.com/comments', {
-        method: 'get'
-      });
-
-      // do some fancy stuff with the response
+      const produtos = await Produto.findAll();
+      return res.status(200).json({ produtos });
     } catch (err) {
-      // handle a error
+      return res.status(500).json({ msg: 'Internal server error' });
     }
   };
 
-  return {
-    getComments,
+  const create = async (req, res) => {
+    try {
+      const produto = await Produto.create(req.body);
+      return res.status(200).json({ produto });
+    } catch (err) {
+      return res.status(500).json({ msg: 'Internal server error' });
+    }
   };
+
+  return { getAll, create };
 };
 
-module.exports = commentService;
+module.exports = ProdutoController;
 ```
 
-## Config
+### 3. Registrar as Rotas
 
-Holds all the server configurations.
-
-## Connection and Database
-
-> Note: if you use msql make sure mysql server is running on the machine
-
-> Note: if you use postgres make sure postgres server is running on the machine
-
-This two files are the way to establish a connaction to a database.
-
-You only need to touch connection.js, default for `development` is sqlite, but it is easy as typing `mysql` or `postgres` to switch to another db.
-
-> Note: to run a mysql db install these package with: `yarn add mysql2` or `npm i mysql2 -S`
-
-> Note: to run a postgres db run these package with: `yarn add pg pg-hstore` or `npm i -S pg pg-hstore`
-
-Now simple configure the keys with your credentials.
+Em `config/routes/privateRoutes.js`:
 
 ```js
-{
-  database: 'databasename',
-  username: 'username',
-  password: 'password',
-  host: 'localhost',
-  dialect: 'sqlite',
-}
+const privateRoutes = {
+  'GET /users':    'UserController.getAll',
+  'GET /produtos': 'ProdutoController.getAll',   // nova rota
+  'POST /produtos': 'ProdutoController.create',  // nova rota
+};
+
+module.exports = privateRoutes;
 ```
 
-To not configure the production code.
+Pronto. As novas rotas estarão disponíveis em `/private/produtos` com autenticação JWT.
 
-To start the DB, add the credentials for production. add `environment variables` by typing e.g. `export DB_USER=yourusername` before starting the api.
+---
 
-## Routes
+## Como Funcionam as Rotas
 
-Here you define all your routes for your api. It doesn't matter how you structure them. By default they are mapped on `privateRoutes` and `publicRoutes`. You can define as much routes files as you want e.g. for every model or for specific use cases, e.g. normal user and admins.
-
-## Create Routes
-
-Routes are mapped by the local router builder in `api/api.js`.
-
-Example for User Model:
-
-> Note: Only supported Methods are **POST**, **GET**, **PUT**, and **DELETE**.
-
-userRoutes.js
+O arquivo `api/routes/router.js` lê o objeto de rotas e mapeia automaticamente cada entrada para o controller correspondente:
 
 ```js
-const userRoutes = {
-  'POST /user': 'UserController.create',
+// Formato: 'MÉTODO /caminho': 'NomeController.nomeMetodo'
+const privateRoutes = {
   'GET /users': 'UserController.getAll',
-  'GET /user/:id': 'UserController.get',
-  'PUT /user/:id': 'UserController.update',
-  'DELETE /user/': 'UserController.destroy',
 };
-
-module.exports = userRoutes;
 ```
 
-To use these routes in your application, require them in the config/index.js and export them.
+- Rotas em `publicRoutes.js` ficam acessíveis em `/public/*`
+- Rotas em `privateRoutes.js` ficam acessíveis em `/private/*` e exigem token JWT
 
-```js
-const userRoutes = require('./userRoutes');
+---
 
-const config = {
-  allTheOtherStuff,
-  userRoutes,
-};
+## Scripts npm
 
-module.exports = config;
+| Comando | Descrição |
+|---------|-----------|
+| `npm start` | Inicia o servidor com nodemon (hot reload) |
+| `npm run dev` | Inicia o servidor uma única vez |
+| `npm test` | Executa os testes com Jest |
+| `npm run lint` | Verifica o código com ESLint |
+| `npm run docker:up` | Sobe o PostgreSQL no Docker |
+| `npm run docker:down` | Para e remove o container PostgreSQL |
+| `npm run production` | Inicia em modo produção |
+
+---
+
+## Autenticação JWT
+
+O token é retornado no login e deve ser enviado nas requisições privadas:
+
+```
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
-api.js
+O token expira em **3 horas** (10800 segundos).
 
-```js
-// buildRouter is defined in api/api.js and maps "METHOD /path" to controller actions.
-const mappedUserRoutes = buildRouter(config.userRoutes);
+---
 
-app.use('/prefix', mappedUserRoutes);
+## Licença
 
-// to protect them with authentication
-app.all('/prefix/*', (req, res, next) => auth(req, res, next));
-```
-
-## Test
-
-All test for this boilerplate uses [Jest](https://github.com/facebook/jest) and [supertest](https://github.com/visionmedia/superagent) for integration testing. So read their docs on further information.
-
-### Setup
-
-The setup directory holds the `_setup.js` which holds `beforeAction` which starts a test express application and connects to your test database, and a `afterAction` which closes the db connection.
-
-### Controller
-
-> Note: those request are asynchronous, we use `async await` syntax.
-
-> Note: As we don't use import statements inside the api we also use the require syntax for tests
-
-To test a Controller we create `fake requests` to our api routes.
-
-Example `GET /user` from last example with prefix `prefix`:
-
-```js
-const request = require('supertest');
-const {
-  beforeAction,
-  afterAction,
-} = require('../setup/_setup');
-
-let api;
-
-beforeAll(async () => {
-  api = await beforeAction();
-});
-
-afterAll(() => {
-  afterAction();
-});
-
-test('test', async () => {
-  const token = 'this-should-be-a-valid-token';
-
-  const res = await request(api)
-    .get('/prefix/user')
-    .set('Accept', /json/)
-    // if auth is needed
-    .set('Authorization', `Bearer ${token}`)
-    .set('Content-Type', 'application/json')
-    .expect(200);
-
-  // read the docs of jest for further information
-  expect(res.body.user).toBe('something');
-});
-```
-
-### Models
-
-Are usually automatically tested in the integration tests as the Controller uses the Models, but you can test them separatly.
-
-## npm scripts
-
-There are no automation tool or task runner like [grunt](https://gruntjs.com/) or [gulp](http://gulpjs.com/) used for this boilerplate. These boilerplate only uses npm scripts for automatization.
-
-### npm start
-
-This is the entry for a developer. This command:
-
-By default it uses a sqlite databse, if you want to migrate the sqlite db by each start, disable the `prestart` and `poststart` command. Also mind if you are using a sqlite database to delete the `drop-sqlite-db` in the prepush hook.
-
-- runs **nodemon watch task** for the all files conected to `.api/api.js`
-- sets the **environment variable** `NODE_ENV` to `development`
-- opens the db connection for `development`
-- starts the server on 127.0.0.1:2017
-
-### npm test
-
-This command:
-
-- runs `npm run lint` ([eslint](http://eslint.org/)) with ESLint recommended rules and import checks
-- sets the **environment variable** `NODE_ENV` to `testing`
-- creates the `database.sqlite` for the test
-- runs `jest --coverage` for testing with [Jest](https://github.com/facebook/jest) and the coverage
-- drops the `database.sqlite` after the test
-
-## npm run production
-
-This command:
-
-- sets the **environment variable** to `production`
-- opens the db connection for `production`
-- starts the server on 127.0.0.1:2017 or on 127.0.0.1:PORT_ENV
-
-Before running on production you have to set the **environment vaiables**:
-
-- DB_NAME - database name for production
-- DB_USER - database username for production
-- DB_PASS - database password for production
-- DB_HOST - database host for production
-- JWT_SECERT - secret for json web token
-
-Optional:
-
-- PORT - the port your api on 127.0.0.1, default to 2017
-
-### other commands
-
-- `npm run dev` - simply start the server withou a watcher
-- `npm run create-sqlite-db` - creates the sqlite database
-- `npm run drop-sqlite-db` - drops **ONLY** the sqlite database
-- `npm run lint` - linting with [eslint](http://eslint.org/)
-- `npm run nodemon` - same as `npm start``
-- `npm run prepush` - a hook wich runs before pushing to a repository, runs `npm test` and `npm run dropDB`
-- `pretest` - runs linting before `npm test`
-- `test-ci` - only runs tests, nothing in pretest, nothing in posttest, for better use with ci tools
-
-## LICENSE
-
-MIT © Lukas Aichbauer
+MIT

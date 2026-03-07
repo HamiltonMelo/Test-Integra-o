@@ -1,6 +1,7 @@
 /**
  * third party libraries
  */
+require('dotenv').config();
 const bodyParser = require('body-parser');
 const express = require('express');
 const helmet = require('helmet');
@@ -35,7 +36,6 @@ app.use(cors());
 app.use(helmet({
   dnsPrefetchControl: false,
   frameguard: false,
-  ieNoOpen: false,
 }));
 
 // parsing the request bodys
@@ -43,7 +43,7 @@ app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 
 // secure your private routes with jwt authentication middleware
-app.all('/private/*', (req, res, next) => auth(req, res, next));
+app.all('/private/*path', (req, res, next) => auth(req, res, next));
 
 // fill routes for express application
 app.use('/public', mappedOpenRoutes);
