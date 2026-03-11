@@ -1,57 +1,26 @@
-const Sequelize = require('sequelize');
+const { Sequelize } = require('sequelize');
 
-const connection = require('./connection');
+const env = process.env.NODE_ENV || 'development';
 
-let database;
+let sequelize;
 
-switch (process.env.NODE_ENV) {
-  case 'production':
-    database = new Sequelize(
-      connection.production.database,
-      connection.production.username,
-      connection.production.password, {
-        host: connection.production.host,
-        port: connection.production.port,
-        dialect: connection.production.dialect,
-        pool: {
-          max: 5,
-          min: 0,
-          idle: 10000,
-        },
-      },
-    );
-    break;
-  case 'testing':
-    database = new Sequelize(
-      connection.testing.database,
-      connection.testing.username,
-      connection.testing.password, {
-        host: connection.testing.host,
-        port: connection.testing.port,
-        dialect: connection.testing.dialect,
-        pool: {
-          max: 5,
-          min: 0,
-          idle: 10000,
-        },
-      },
-    );
-    break;
-  default:
-    database = new Sequelize(
-      connection.development.database,
-      connection.development.username,
-      connection.development.password, {
-        host: connection.development.host,
-        port: connection.development.port,
-        dialect: connection.development.dialect,
-        pool: {
-          max: 5,
-          min: 0,
-          idle: 10000,
-        },
-      },
-    );
+if (env === 'testing') {
+  sequelize = new Sequelize({
+    dialect: 'sqlite',
+    storage: ':memory:',
+    logging: false
+  });
+} else {
+  sequelize = new Sequelize(
+    process.env.DB_NAME || 'database',
+    process.env.DB_USER || 'postgres',
+    process.env.DB_PASS || 'postgres',
+    {
+      host: process.env.DB_HOST || 'localhost',
+      dialect: 'postgres',
+      logging: false
+    }
+  );
 }
 
-module.exports = database;
+module.exports = sequelize;

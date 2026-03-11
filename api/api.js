@@ -29,7 +29,6 @@ const mappedAuthRoutes = buildRouter(config.privateRoutes);
 const DB = dbService(environment, config.migrate).start();
 
 // allow cross origin requests
-// configure to only allow requests from certain origins
 app.use(cors());
 
 // secure express app
@@ -50,7 +49,8 @@ app.use('/public', mappedOpenRoutes);
 app.use('/private', mappedAuthRoutes);
 
 server.listen(config.port, () => {
-  if (environment !== 'production' &&
+  if (
+    environment !== 'production' &&
     environment !== 'development' &&
     environment !== 'testing'
   ) {
@@ -59,3 +59,5 @@ server.listen(config.port, () => {
   }
   return DB;
 });
+
+module.exports = app;
